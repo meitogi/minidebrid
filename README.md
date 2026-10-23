@@ -3,7 +3,8 @@
 Drive Alldebrid from anywhere while every API call and every byte leaves from
 one IP, the home machine — Alldebrid bans accounts used from several IPs.
 
-- **`server/`** — Node in Docker at home, sole holder of the Alldebrid key.
+- **`server/`** — Node at home (native under launchd on macOS, Docker on Linux —
+  GUIDE § 5), sole holder of the Alldebrid key.
   It registers on a WebSocket signaling relay, answers a WebRTC DataChannel
   after a token handshake, passes Alldebrid API calls through, sends files
   over the DataChannel, and serves signed HTTPS stream links (Range-capable,

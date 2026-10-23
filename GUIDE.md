@@ -113,7 +113,9 @@ How it runs depends on the home machine's OS.
 **macOS — run it natively, not in Docker.** Docker Desktop runs containers
 in a Linux VM : even with `network_mode: host` the container only sees the
 VM's addresses (`192.168.65.x`), never the Mac's LAN IP, so WebRTC finds no
-path (the offer is answered, then the browser times out after 20 s).
+path (the offer is answered, then the browser times out after 20 s). A server
+started there logs `ice: host candidates 192.168.65.x…` followed by the
+`ice: 192.168.65.x is the Docker Desktop VM` warning.
 
 Keep the repo out of `~/Downloads`, `~/Documents` and `~/Desktop` (e.g. in
 `~/Developer`) : macOS protects those folders, and a node started by launchd
@@ -366,7 +368,7 @@ wtf debrid logs -t 5
 | macOS : server down after a reboot | nobody logged in yet (no auto-login, e.g. FileVault on) | log in ; the agent starts with the session |
 | macOS : no menu-bar icon | quit from its menu, `install` printed `swiftc not found` or `build failed`, or the menu bar is full | `wtf debrid agent install` again (`xcode-select --install` first if asked) ; `~/Library/Logs/debrid-remote-menubar.log` |
 | macOS : `install` prints `build failed` after `redefinition of module 'SwiftBridging'` / `this SDK is not supported by the compiler` | a half-updated Command Line Tools install : a stray `module.modulemap` beside `bridging.modulemap` | `sudo mv /Library/Developer/CommandLineTools/usr/include/swift/module.modulemap{,.bak}`, then `install` again ; if it still fails, reinstall the Command Line Tools |
-| "Pas de connexion après 20 s" although the server logs `answer sent` | no ICE path : server in Docker on macOS (VM), container not on the host network (Linux), or a firewall dropping UDP `ICE_PORTS` | macOS : run it natively (§ 5) ; Linux : keep `network_mode: host` ; allow UDP `ICE_PORTS` |
+| "Pas de connexion après 20 s" although the server logs `answer sent` | no ICE path : server in Docker on macOS (VM — the log starts with the `ice: 192.168.65.x is the Docker Desktop VM` warning), container not on the host network (Linux), or a firewall dropping UDP `ICE_PORTS` | macOS : run it natively (§ 5) ; Linux : keep `network_mode: host` ; allow UDP `ICE_PORTS` |
 | "Pas de connexion après 20 s", server logs `answer sent`, nothing reaches it | a VPN active on the browser's device (or the server's) : the browser's candidates and checks go into the tunnel | turn the VPN off on both ends ; Tailscale alone did not get in the way |
 | Stream link answers `502` from Traefik | frpc cannot reach `:8098` on the host | check `localIP` in `frpc.toml` (`host.docker.internal` on macOS, gateway of frpc's network or LAN IP on Linux), that the server runs, and that no firewall blocks `8098` |
 | Stream link answers `403` with a real link | link expired (7 days), or `STREAM_SECRET` was set or changed (revoking or adding a token does not affect links) | ask the webapp for a new link |
