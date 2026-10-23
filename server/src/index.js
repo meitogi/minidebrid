@@ -1,5 +1,7 @@
 // debrid-remote server : stream link HTTP server + WebRTC peer, sole holder of the Alldebrid key.
 
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAccess } from './access.js';
@@ -13,6 +15,19 @@ import { serveChannel } from './rpc.js';
 import { streamUrlBuilder } from './stream-token.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+// launchd's log file carries no timestamps : every line gets the local time first.
+const stamp = () => new Date().toLocaleString('sv-SE'); // 2026-10-23 14:05:12
+for (const level of ['log', 'error']) {
+  const write = console[level].bind(console);
+  console[level] = (...args) => write(stamp(), ...args);
+}
+
+// Which code runs : the package version, and the commit when started from a checkout (not in the image).
+let commit = '';
+try { commit = ` (${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()})`; } catch { /* no git here */ }
+console.log(`server: debrid-remote v${JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version}${commit} starting`);
+
 try { process.loadEnvFile(join(ROOT, '.env')); } catch { /* env comes from the container */ }
 
 const env = process.env;

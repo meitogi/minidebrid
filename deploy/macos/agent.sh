@@ -1,6 +1,6 @@
 #!/bin/sh
 # debrid-remote server under launchd on macOS : start at login, restart if it dies.
-# Usage (from the repo root) : sh deploy/macos/agent.sh install|uninstall|start|stop|status|logs [-n N] [-f]
+# Usage (from the repo root) : sh deploy/macos/agent.sh install|uninstall|start|restart|stop|status|logs [-n N] [-f]
 # install also builds the menu-bar icon (DebridRemoteBar.swift) when swiftc is there.
 # Test overrides owned by this script : DEBRID_AGENT_OS (instead of uname -s),
 # DEBRID_AGENT_LAUNCHCTL (instead of launchctl), NODE_BIN (instead of the node on PATH).
@@ -170,6 +170,17 @@ start() {
   echo "started $LABEL"
 }
 
+# kickstart alone only starts a service that is not running ; -k kills the live instance first.
+restart() {
+  [ -f "$PLIST" ] || die "not installed — run : wtf debrid agent install"
+  if loaded; then
+    "$LAUNCHCTL" kickstart -k "$DOMAIN/$LABEL"
+  else
+    "$LAUNCHCTL" bootstrap "$DOMAIN" "$PLIST"
+  fi
+  echo "restarted $LABEL"
+}
+
 stop() {
   unload
   echo "stopped $LABEL — it starts again at the next login, or with : wtf debrid agent start"
@@ -211,8 +222,9 @@ case "$action" in
   install) install ;;
   uninstall) uninstall ;;
   start) start ;;
+  restart) restart ;;
   stop) stop ;;
   status) status ;;
   logs) logs "$@" ;;
-  *) die "usage : agent.sh install|uninstall|start|stop|status|logs [-n N] [-f]" ;;
+  *) die "usage : agent.sh install|uninstall|start|restart|stop|status|logs [-n N] [-f]" ;;
 esac

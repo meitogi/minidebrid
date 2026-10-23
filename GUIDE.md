@@ -156,6 +156,7 @@ Day to day :
 ```sh
 wtf debrid agent status
 wtf debrid agent logs -f
+wtf debrid agent restart
 wtf debrid agent stop
 wtf debrid agent start
 ```
@@ -343,14 +344,15 @@ forced reload (Cmd-Shift-R) skips it.
 git pull
 git diff --stat HEAD@{1} -- server
 npm --prefix server ci
-wtf debrid agent stop
-wtf debrid agent start
+wtf debrid agent restart
 wtf debrid agent logs -t 5
 ```
 
 The second line lists what changed under `server/` : empty → stop there, no
 restart needed. `npm ci` is only needed when `server/package-lock.json` is in
-that list, harmless otherwise. Expected in the log : `tokens: …`,
+that list, harmless otherwise. Expected in the log, each line stamped with
+the local time : `server: debrid-remote v0.2.0 (<commit>) starting` — the
+commit of the pull, else the old process is still running —, `tokens: …`,
 `http: listening on :8098`, `relay: connected, peerId=srv-…`. A device
 connected during the restart sees « Connexion au serveur perdue » :
 **Se connecter** again.
@@ -395,7 +397,7 @@ wtf debrid logs -t 5
 | `wtf debrid test-live` | live test with the real key (home connection only) |
 | `wtf debrid start` | runs the server outside Docker with `server/.env`, in the foreground (stop the agent first on macOS) |
 | `wtf debrid agent install` / `uninstall` | macOS : adds / removes the LaunchAgent (start at login, restart if it dies) and the menu-bar icon |
-| `wtf debrid agent start` / `stop` / `status` | macOS : loads / unloads the agent, reads its launchd state |
+| `wtf debrid agent start` / `restart` / `stop` / `status` | macOS : loads / restarts / unloads the agent, reads its launchd state (`start` on a running server changes nothing ; `restart` kills and relaunches it) |
 | `wtf debrid agent logs [-t N] [-f]` | macOS : the agent's log file |
 | `wtf debrid token add <name>` | new access token for a device ; prints its setup link (home machine ; Linux container : `docker exec debrid-remote node bin/token.js add <name>`, § 7) |
 | `wtf debrid token list` | names, dates and setup links of every token, `default` included (Linux : `docker exec`, § 7) |
