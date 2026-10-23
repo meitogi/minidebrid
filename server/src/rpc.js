@@ -5,6 +5,7 @@
 // above the remote's max-message-size (64 KB for werift, 256 KB for Chrome).
 
 import { sendStream } from './chunker.js';
+import { formatDuration, formatRate, formatSize } from './progress.js';
 
 const AD_PATH = /^\/v4(\.1)?\//;
 export const FRAME_MAX = 60 * 1024;
@@ -13,11 +14,13 @@ const FRAG_CHARS = 8192; // ≤ 6 bytes per char once JSON-escaped : a frame sta
 /**
  * deps : authenticate(token) → token name or null (access.js), ad(path, fields), streamUrl(link, name) → {url, expires},
  * refreshUnlock(link) → a new Alldebrid unlock replacing the cached one (unlock-cache.js),
- * openDownload(link, signal) → {size, body: ReadableStream}.
+ * openDownload(link, signal) → {size, body: ReadableStream}, progress (progress.js) follows the
+ * running download under « <token name> <file name> », log(line) gets its start and end.
  * The caller wires channel.onMessage to `onMessage` and channel close to `dispose`.
  */
-export function createRpc(channel, { authenticate, ad, streamUrl, refreshUnlock, openDownload, authTimeoutMs = 5000 }) {
+export function createRpc(channel, { authenticate, ad, streamUrl, refreshUnlock, openDownload, progress, log = console.log, authTimeoutMs = 5000 }) {
   let authed = false;
+  let who = null; // token name once authed
   let download = null; // AbortController of the running download
   const timer = setTimeout(() => { if (!authed) channel.close(); }, authTimeoutMs);
 
@@ -44,21 +47,34 @@ export function createRpc(channel, { authenticate, ad, streamUrl, refreshUnlock,
     },
   };
 
-  async function runDownload(id, { link }) {
+  async function runDownload(id, { link, name }) {
     if (download) return send({ id, e: 'a download is already running' });
     const abort = new AbortController();
     download = abort;
     const signal = abort.signal;
-    let started = false;
+    const label = `${who} ${name ?? link}`; // a webapp from before `name` sends the link only
+    let tracked = null;
     try {
       const { size, body } = await openDownload(link, signal);
       send({ id, r: { size } });
-      started = true;
-      const complete = await sendStream(channel, body, signal);
+      log(`dl: ${label} starts (${size ? formatSize(size) : 'unknown size'})`);
+      tracked = progress.track(label, size);
+      const counted = body.pipeThrough(new TransformStream({
+        transform(chunk, ctrl) { tracked.add(chunk.byteLength); ctrl.enqueue(chunk); },
+      }));
+      const complete = await sendStream(channel, counted, signal);
+      const { received, ms } = tracked.end();
       send(complete ? { t: 'end' } : { t: 'cancelled' });
+      log(complete ? `dl: ${label} done in ${formatDuration(ms)}, ${formatRate((received * 1000) / Math.max(ms, 1))}` : `dl: ${label} cancelled at ${formatSize(received)}`);
     } catch (e) {
-      if (signal.aborted) send(started ? { t: 'cancelled' } : { id, e: 'cancelled' });
-      else send(started ? { t: 'error', e: e.message } : { id, e: e.message });
+      const received = tracked?.end().received;
+      if (signal.aborted) {
+        send(tracked ? { t: 'cancelled' } : { id, e: 'cancelled' });
+        if (tracked) log(`dl: ${label} cancelled at ${formatSize(received)}`);
+      } else {
+        send(tracked ? { t: 'error', e: e.message } : { id, e: e.message });
+        log(`dl: ${label} failed${tracked ? ` at ${formatSize(received)}` : ''}: ${e.message}`);
+      }
     } finally {
       download = null;
     }
@@ -81,7 +97,8 @@ export function createRpc(channel, { authenticate, ad, streamUrl, refreshUnlock,
     if (!authed) {
       if (msg?.t !== 'auth') return;
       clearTimeout(timer);
-      if (!authenticate(msg.token)) return channel.close();
+      who = authenticate(msg.token);
+      if (!who) return channel.close();
       authed = true;
       return send({ t: 'auth', ok: true });
     }

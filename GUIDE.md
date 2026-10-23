@@ -206,6 +206,15 @@ relay: connected, peerId=srv-…
 `wtf debrid token add` applies live. The peer id is random at each start ;
 the webapp finds the server by its name on the relay.
 
+Transfers show up as `dl:` lines. A P2P download logs its start and its end
+under the token's name (`dl: phone Film.mkv starts (868.0 MB)`, `dl: phone
+Film.mkv done in 4 min 12 s, 3.4 MB/s`, or `cancelled at …` / `failed …`) ;
+while anything runs, one line every 10 s sums up every transfer with its
+percentage and rate (`dl: 2 running — phone Film.mkv 42 % 3.1 MB/s · stream
+Episode.mkv 7 % 1.8 MB/s`), and nothing is logged at rest. Stream links
+(`stream <name>`) appear in that summary only : a VLC seek is dozens of short
+Range requests, so they get no start or end line.
+
 A repeating `relay: error … retry in …` means `RELAY_URL` is wrong or step 4
 is not reachable yet. The server keeps retrying with backoff (up to 30 s),
 so it reconnects on its own once the relay is up.

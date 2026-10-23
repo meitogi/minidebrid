@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { createRpc } from '../src/rpc.js';
+import { createProgress } from '../src/progress.js';
 
 const TOKEN = 'app-token';
 
@@ -59,15 +60,19 @@ function streamOf(buf) {
 function setup(overrides = {}) {
   const channel = makeChannel();
   const calls = { ad: [] };
+  const logged = [];
+  const progress = createProgress({ log: () => {}, intervalMs: 60_000 });
   const rpc = createRpc(channel, {
     authenticate: (token) => (token === TOKEN ? 'default' : null),
     ad: async (path, fields) => { calls.ad.push([path, fields]); return { ok: path }; },
     streamUrl: async (link, name) => ({ url: `https://h/s/t/${name}`, expires: 42 }),
     openDownload: async () => { throw new Error('not wired'); },
+    progress,
+    log: (line) => logged.push(line),
     authTimeoutMs: 50,
     ...overrides,
   });
-  return { channel, rpc, calls };
+  return { channel, rpc, calls, logged, progress };
 }
 
 test('wrong token → channel closed, requests ignored', async () => {
@@ -173,7 +178,7 @@ test('streamUrl with fresh : an unlock error is the reply', async () => {
 test('download → {size}, chunks equal to the source byte for byte, then end', async () => {
   const source = randomBytes(3 * 1024 * 1024 + 123);
   let gotLink;
-  const { channel, rpc } = setup({
+  const { channel, rpc, logged, progress } = setup({
     openDownload: async (link) => { gotLink = link; return { size: source.length, body: streamOf(source) }; },
   });
   rpc.onMessage(JSON.stringify({ t: 'auth', token: TOKEN }));
@@ -188,6 +193,10 @@ test('download → {size}, chunks equal to the source byte for byte, then end', 
   const chunks = channel.sent.filter((d) => typeof d !== 'string');
   assert.ok(chunks.every((c) => Buffer.isBuffer(c) && c.length <= 16 * 1024));
   assert.deepEqual(Buffer.concat(chunks), source);
+  assert.equal(logged[0], 'dl: default x starts (3.0 MB)');
+  assert.match(logged[1], /^dl: default x done in \d+ s, [\d.]+ [KMG]?B\/s$/);
+  assert.equal(logged.length, 2);
+  assert.equal(progress.running(), 0, 'the tracker is released');
   rpc.dispose();
 });
 
@@ -197,7 +206,7 @@ test('second download while one runs → {id, e} ; cancel → cancelled', async 
     start(ctrl) { ctrl.enqueue(new Uint8Array(1000)); },
     pull() { return new Promise((r) => { release = r; }); },
   });
-  const { channel, rpc } = setup({ openDownload: async () => ({ size: 5000, body }) });
+  const { channel, rpc, logged, progress } = setup({ openDownload: async () => ({ size: 5000, body }) });
   rpc.onMessage(JSON.stringify({ t: 'auth', token: TOKEN }));
   rpc.onMessage(JSON.stringify({ id: 1, m: 'download', p: { link: 'a' } }));
   await tick();
@@ -208,5 +217,7 @@ test('second download while one runs → {id, e} ; cancel → cancelled', async 
   const strings = json(channel);
   assert.ok(strings.some((m) => m.id === 2 && m.e));
   assert.ok(!strings.some((m) => m.t === 'end'));
+  assert.deepEqual(logged, ['dl: default a starts (4.9 KB)', 'dl: default a cancelled at 1000 B']);
+  assert.equal(progress.running(), 0);
   rpc.dispose();
 });

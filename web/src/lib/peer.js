@@ -198,10 +198,10 @@ export async function connect({ relayUrl, token, stun = STUN, onStatus = () => {
     ad: (path, fields = {}) => call('ad', { path, fields }),
     /** fresh : a new Alldebrid unlock on the server too (« Regénérer le lien »). */
     streamUrl: (link, name, fresh = false) => call('streamUrl', { link, name, fresh }),
-    /** sink : {start(size), chunk(ArrayBuffer)} ; resolves 'end' | 'cancelled'. */
-    download: (link, sink) => {
+    /** sink : {start(size), chunk(ArrayBuffer)} ; resolves 'end' | 'cancelled'. `name` is for the server's log. */
+    download: (link, sink, name) => {
       if (active) return Promise.reject(new Error('un téléchargement est déjà en cours'));
-      return call('download', { link }, sink);
+      return call('download', { link, name }, sink);
     },
     cancel: () => {
       if (dc?.readyState === 'open') dc.send(JSON.stringify({ t: 'cancel' }));

@@ -261,7 +261,7 @@ export async function save(session, { link, name, size: listed = 0 }, mode, onPr
   };
   let outcome;
   try {
-    outcome = await session.download(link, transfer);
+    outcome = await session.download(link, transfer, name);
     if (!failure && outcome === 'end') {
       await started;
       await pump.drain();

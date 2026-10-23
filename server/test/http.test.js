@@ -5,12 +5,15 @@ import { randomBytes } from 'node:crypto';
 import { createHttpServer } from '../src/http.js';
 import { signToken } from '../src/stream-token.js';
 import { createUnlockCache } from '../src/unlock-cache.js';
+import { createProgress } from '../src/progress.js';
 
 const SECRET = 'test-secret';
 const LINK = 'https://alldebrid.com/f/locked';
 const DATA = randomBytes(1024 * 1024);
 
 let upstream, proxy, base, unlockCalls = 0;
+const progressLines = [];
+const progress = createProgress({ log: (l) => progressLines.push(l), intervalMs: 30 });
 
 // Local upstream serving DATA with single-range support, like a *.debrid.it host.
 function serveUpstream(req, res) {
@@ -41,7 +44,7 @@ before(async () => {
     assert.equal(link, LINK);
     return upstreamUrl;
   };
-  proxy = createHttpServer({ secret: SECRET, unlocked: createUnlockCache(unlock) }).listen(0);
+  proxy = createHttpServer({ secret: SECRET, unlocked: createUnlockCache(unlock), progress }).listen(0);
   await new Promise((r) => proxy.once('listening', r));
   base = `http://127.0.0.1:${proxy.address().port}`;
 });

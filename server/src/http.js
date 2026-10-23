@@ -10,8 +10,11 @@ const ROUTE = /^\/s\/([^/]+)\/(.+)$/;
 // RFC 8187 ext-value : encodeURIComponent leaves ' ( ) ! * raw, which would end or garble filename*.
 const extValue = (s) => encodeURIComponent(s).replace(/['()!*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
-/** `unlocked` : the unlock cache (unlock-cache.js) ; `secret` signs the tokens. */
-export function createHttpServer({ secret, unlocked }) {
+/**
+ * `unlocked` : the unlock cache (unlock-cache.js) ; `secret` signs the tokens ; `progress` (progress.js)
+ * follows each body under « stream <name> » — no start / end line here, a VLC seek is dozens of short Range requests.
+ */
+export function createHttpServer({ secret, unlocked, progress }) {
   async function handle(req, res) {
     const method = req.method;
     const url = new URL(req.url, 'http://x');
@@ -51,7 +54,12 @@ export function createHttpServer({ secret, unlocked }) {
 
     const body = upstream.body;
     if (method === 'HEAD' || !body) return res.end();
-    Readable.fromWeb(body, { signal: abort.signal }).on('error', () => res.destroy()).pipe(res);
+    const tracked = progress.track(`stream ${ascii}`, Number(out['content-length']) || 0);
+    res.on('close', () => tracked.end());
+    Readable.fromWeb(body, { signal: abort.signal })
+      .on('data', (chunk) => tracked.add(chunk.length))
+      .on('error', () => res.destroy())
+      .pipe(res);
   }
 
   // An async handler's throw is an unhandled rejection, which ends the process : contain it here.
