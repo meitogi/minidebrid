@@ -44,12 +44,16 @@ function waitGathering(pc) {
   });
 }
 
-/** Connects to the relay forever ; `onChannel(channel)` gets each opened DataChannel. Returns the peer id. */
-export function startPeer({ relayUrl, stun, icePortRange, onChannel }) {
+/**
+ * Connects to the relay forever ; `onChannel(channel)` gets each opened DataChannel. Returns the peer id.
+ * `WebSocket` is the one seam for tests : a double that fires fewer events than the real one.
+ */
+export function startPeer({ relayUrl, stun, icePortRange, onChannel, WebSocket: Socket = globalThis.WebSocket }) {
   const peerId = 'srv-' + randomBytes(8).toString('hex');
   const iceServers = stun ? [{ urls: stun }] : [];
   let ws = null;
   let backoff = BACKOFF_MIN_MS;
+  let retryTimer = null;
   const addresses = hostAddresses(networkInterfaces());
   console.log(`ice: host candidates ${addresses.join(', ') || 'none'}`);
   const warning = iceWarning(addresses);
@@ -87,8 +91,21 @@ export function startPeer({ relayUrl, stun, icePortRange, onChannel }) {
     console.log(`peer ${tag}: answer ${ok ? 'sent' : 'lost (relay closed)'}`);
   }
 
+  // One scheduler for both `error` and `close` : a failed handshake fires either or both depending
+  // on the Node version (undici), and a loop that only listens to `close` dies the day it gets
+  // `error` alone — measured at home, 2026-10-25. The guard keeps error + close for the same socket
+  // from scheduling twice.
+  const retry = (reason) => {
+    if (retryTimer) return;
+    console.log(`relay: ${reason}, retry in ${backoff} ms`);
+    retryTimer = setTimeout(() => { retryTimer = null; connect(); }, backoff);
+    // The server's own listeners keep the process alive ; this timer alone must not (tests end).
+    retryTimer.unref?.();
+    backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+  };
+
   function connect() {
-    ws = new WebSocket(relayUrl);
+    ws = new Socket(relayUrl);
     ws.addEventListener('open', () => {
       backoff = BACKOFF_MIN_MS;
       send({ type: 'hello', id: peerId, name: 'debrid-remote', kind: 'server', ts: Date.now() });
@@ -100,12 +117,8 @@ export function startPeer({ relayUrl, stun, icePortRange, onChannel }) {
       if (msg.type !== 'signal' || msg.to !== peerId || msg.kind !== 'offer') return;
       handleOffer(msg.from, msg.sdp).catch((e) => console.log(`peer: offer from ${msg.from} failed: ${e.message}`));
     });
-    ws.addEventListener('error', () => console.log(`relay: error on ${relayUrl}`));
-    ws.addEventListener('close', (event) => {
-      console.log(`relay: closed (code ${event.code}), retry in ${backoff} ms`);
-      setTimeout(connect, backoff);
-      backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
-    });
+    ws.addEventListener('error', () => retry(`error on ${relayUrl}`));
+    ws.addEventListener('close', (event) => retry(`closed (code ${event.code})`));
   }
 
   connect();
