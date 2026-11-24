@@ -42,7 +42,7 @@ Local webapp against any relay :
 npm --prefix web run dev
 ```
 
-Open <http://localhost:5173/#setup>, paste a token, keep the
+Open <http://localhost:25700/#setup>, paste a token, keep the
 relay `wss://signal.du.ranchchoco.boo` (or a local `ws://…`). Without a
 saved token and without `#setup` the page redirects to GitHub (below).
 
