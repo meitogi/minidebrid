@@ -1,17 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Every temp dir of this file, removed when its process exits.
+const made = [];
+process.on('exit', () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+const tempDir = (prefix) => { const dir = mkdtempSync(join(tmpdir(), prefix)); made.push(dir); return dir; };
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'token.js');
 const APP = 'f'.repeat(64);
 
 /** A temp store and .env ; never the real ones. */
 function sandbox(envFile = '') {
-  const dir = mkdtempSync(join(tmpdir(), 'token-cli-'));
+  const dir = tempDir('token-cli-');
   writeFileSync(join(dir, '.env'), envFile);
   const run = (...args) => {
     const r = spawnSync(process.execPath, [CLI, ...args], {

@@ -1,9 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { authenticator, diff, loadTokens, newToken, parseStore, watchTokens, writeStore } from '../src/tokens.js';
+
+// Every temp dir of this file, removed when its process exits.
+const made = [];
+process.on('exit', () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+const tempDir = (prefix) => { const dir = mkdtempSync(join(tmpdir(), prefix)); made.push(dir); return dir; };
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
@@ -11,7 +16,7 @@ const C = 'c'.repeat(64);
 const APP = 'app-token-from-env';
 const CREATED = '2026-10-09T10:00:00.000Z';
 
-const tempStore = () => join(mkdtempSync(join(tmpdir(), 'tokens-')), 'tokens.json');
+const tempStore = () => join(tempDir('tokens-'), 'tokens.json');
 const writeJson = (file, obj) => writeFileSync(file, JSON.stringify(obj));
 const until = async (check, ms = 2000) => {
   const end = Date.now() + ms;

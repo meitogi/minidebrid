@@ -1,17 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAccess } from '../src/access.js';
 import { writeStore } from '../src/tokens.js';
+
+// Every temp dir of this file, removed when its process exits.
+const made = [];
+process.on('exit', () => { for (const dir of made) rmSync(dir, { recursive: true, force: true }); });
+const tempDir = (prefix) => { const dir = mkdtempSync(join(tmpdir(), prefix)); made.push(dir); return dir; };
 
 const A = 'a'.repeat(64);
 const B = 'b'.repeat(64);
 const APP = 'app-token-from-env';
 const CREATED = '2026-10-09T10:00:00.000Z';
 
-const tempStore = () => join(mkdtempSync(join(tmpdir(), 'access-')), 'tokens.json');
+const tempStore = () => join(tempDir('access-'), 'tokens.json');
 // Access only ever closes a channel : the double carries `close` and nothing else.
 const channel = () => {
   const ch = { closed: 0, close() { ch.closed++; } };
