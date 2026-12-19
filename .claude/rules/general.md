@@ -79,3 +79,13 @@ is Y ») gets a direct answer, without plan or ceremony, until it needs an edit.
   version`) ; a trust signal (maintained, adopted, mature, or auditable in
   minutes) ; no per-platform native binary unless the project repairs both
   sides of the bind mount.
+
+## File links
+
+**Every file or folder named in a reply, or in any `.md` you write (plan
+files, test plans, session prompts), is a link relative to the repository
+root — the folder the session started in — every mention, not just the
+first.** `[STATUS.md](plans/x/STATUS.md)`, never `../…`, never an absolute
+path : only that opens in VS Code ; a path in backticks cannot be clicked.
+Check each target exists. Fenced commands and paths outside the repository
+(`/opt/…`, `~/…`) stay as code. Link a GitHub repo's real page when known.
