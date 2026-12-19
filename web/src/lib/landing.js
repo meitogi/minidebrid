@@ -1,5 +1,5 @@
 // What the page does on load, decided before mount (main.js) : no DOM here, `node --test`.
-// Setup link : <webapp>#t=<token>[&r=<relay>]. `#setup` shows the form. No token saved and no
+// Setup link : <webapp>#t=<token>[&r=<relay>][&c=<core>]. `#setup` shows the form. No token saved and no
 // link → the GitHub repo. This hides the app from casual visitors ; it is not a security boundary.
 
 export const REPO_URL = 'https://github.com/meitogi/minidebrid';
@@ -43,6 +43,15 @@ export function parseHash(hash) {
 export function magnetFromHash(hash) {
   const m = /^#(?:.*&)?m=(\d+)(?:&|$)/.exec(hash ?? '');
   return m ? m[1] : null;
+}
+
+export const DEFAULT_CORE = 'debrid-remote';
+
+/** Server name of '#c=<name>' (a test core, e.g. debrid-remote-test), else the default one :
+ * a server announcing another name is never picked without it. Not saved. */
+export function coreFromHash(hash) {
+  const m = /^#(?:.*&)?c=([A-Za-z0-9._-]{1,64})(?:&|$)/.exec(hash ?? '');
+  return m ? m[1] : DEFAULT_CORE;
 }
 
 /** 'link' | 'setup' | 'app' | 'redirect'. */

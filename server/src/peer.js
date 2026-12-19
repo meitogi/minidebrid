@@ -48,7 +48,7 @@ function waitGathering(pc) {
  * Connects to the relay forever ; `onChannel(channel)` gets each opened DataChannel. Returns the peer id.
  * `WebSocket` is the one seam for tests : a double that fires fewer events than the real one.
  */
-export function startPeer({ relayUrl, stun, icePortRange, onChannel, WebSocket: Socket = globalThis.WebSocket }) {
+export function startPeer({ relayUrl, stun, icePortRange, onChannel, name = 'debrid-remote', WebSocket: Socket = globalThis.WebSocket }) {
   const peerId = 'srv-' + randomBytes(8).toString('hex');
   const iceServers = stun ? [{ urls: stun }] : [];
   let ws = null;
@@ -108,8 +108,8 @@ export function startPeer({ relayUrl, stun, icePortRange, onChannel, WebSocket: 
     ws = new Socket(relayUrl);
     ws.addEventListener('open', () => {
       backoff = BACKOFF_MIN_MS;
-      send({ type: 'hello', id: peerId, name: 'debrid-remote', kind: 'server', ts: Date.now() });
-      console.log(`relay: connected, peerId=${peerId}`);
+      send({ type: 'hello', id: peerId, name, kind: 'server', ts: Date.now() });
+      console.log(`relay: connected, peerId=${peerId}, name=${name}`);
     });
     ws.addEventListener('message', (event) => {
       let msg;

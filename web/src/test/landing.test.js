@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { landing, magnetFromHash, parseHash, validRelay } from '../lib/landing.js';
+import { coreFromHash, DEFAULT_CORE, landing, magnetFromHash, parseHash, validRelay } from '../lib/landing.js';
 
 const T = '0123456789abcdef'.repeat(4);
 
@@ -61,4 +61,15 @@ test('magnetFromHash : the magnet id of #m=<id>, else null ; landing treats it a
   assert.equal(magnetFromHash(undefined), null);
   assert.equal(landing({ hash: '#m=123', savedToken: T }), 'app');
   assert.equal(landing({ hash: '#m=123', savedToken: '' }), 'redirect');
+});
+
+test('coreFromHash : #c=<name> picks a core, anything else the default one', () => {
+  assert.equal(DEFAULT_CORE, 'debrid-remote');
+  assert.equal(coreFromHash('#c=debrid-remote-test'), 'debrid-remote-test');
+  assert.equal(coreFromHash(`#t=${T}&c=debrid-remote-test`), 'debrid-remote-test');
+  assert.equal(coreFromHash('#c=debrid-remote-test&m=12'), 'debrid-remote-test');
+  assert.equal(coreFromHash('#m=12'), 'debrid-remote');
+  assert.equal(coreFromHash(''), 'debrid-remote');
+  assert.equal(coreFromHash('#c=bad name'), 'debrid-remote');
+  assert.equal(landing({ hash: '#c=debrid-remote-test', savedToken: T }), 'app');
 });

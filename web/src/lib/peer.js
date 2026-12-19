@@ -11,7 +11,7 @@ const STUN = 'stun:stun.l.google.com:19302';
 const GATHER_CAP_MS = 3000;
 const CONNECT_CAP_MS = 20_000;
 const PING_MS = 5000;
-const SERVER_NAME = 'debrid-remote'; // server/src/peer.js hello : {name, kind: 'server'}, random id
+const SERVER_NAME = 'debrid-remote'; // server/src/peer.js hello : {name, kind: 'server'}, random id ; SERVER_NAME in its .env
 
 /** Error with a `code` the UI maps to a message : relay | absent | timeout | ice | refused | closed. */
 function fail(code, message) {
@@ -84,13 +84,13 @@ async function icePath(pc) {
 }
 
 /**
- * Connects through the relay to the first `debrid-remote` server it lists, then authenticates
+ * Connects through the relay to the first server named `serverName` it lists, then authenticates
  * with `token`. Resolves once the token is accepted
  * with a session : {peerId, path, call(m, p), ad(path, fields), streamUrl(link, name, fresh),
  * download(link, sink), cancel(), close()}. Rejects with an Error carrying `code`.
  * onStatus(text) reports progress ; onClose(error) fires once if an open session drops.
  */
-export async function connect({ relayUrl, token, stun = STUN, onStatus = () => {}, onClose = () => {} }) {
+export async function connect({ relayUrl, token, serverName = SERVER_NAME, stun = STUN, onStatus = () => {}, onClose = () => {} }) {
   let peerId = null; // the server's relay id, read from the relay's welcome list
   const myId = 'web-' + crypto.randomUUID();
 
@@ -285,9 +285,9 @@ export async function connect({ relayUrl, token, stun = STUN, onStatus = () => {
       const type = msg.type;
       if (type === 'welcome') {
         for (const p of msg.peers ?? []) {
-          if (p.kind === 'server' && p.name === SERVER_NAME) { peerId = p.id; break; }
+          if (p.kind === 'server' && p.name === serverName) { peerId = p.id; break; }
         }
-        if (!peerId) return abort(fail('absent', 'aucun serveur debrid-remote sur le relay'));
+        if (!peerId) return abort(fail('absent', `aucun serveur ${serverName} sur le relay`));
         offer().catch((e) => abort(fail('ice', `négociation impossible : ${e.message}`)));
       } else if (type === 'signal' && msg.to === myId && msg.from === peerId && msg.kind === 'answer') {
         onStatus('réponse reçue, connexion ICE…');

@@ -59,3 +59,19 @@ test('error followed by close schedules one retry, not two', async (t) => {
   await sleep(700);                  // 0 ms, then 500 ms ; the next one (1500 ms) is out of the window
   assert.equal(made.length, 2);
 });
+
+test('hello announces SERVER_NAME (a test core), debrid-remote by default', async (t) => {
+  const sent = [];
+  class Open extends EventTarget {
+    static OPEN = 1;
+    readyState = 1;
+    constructor() { super(); setTimeout(() => this.dispatchEvent(new Event('open')), 0); }
+    send(text) { sent.push(JSON.parse(text)); }
+  }
+  quiet(t, () => {
+    startPeer({ relayUrl: 'wss://relay.invalid', WebSocket: Open, onChannel() {} });
+    startPeer({ relayUrl: 'wss://relay.invalid', WebSocket: Open, onChannel() {}, name: 'debrid-remote-test' });
+  });
+  await sleep(20);
+  assert.deepEqual(sent.map((m) => [m.type, m.kind, m.name]), [['hello', 'server', 'debrid-remote'], ['hello', 'server', 'debrid-remote-test']]);
+});

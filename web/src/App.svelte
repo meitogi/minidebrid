@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { DEFAULT_RELAY, KEY_RELAY, KEY_TOKEN, magnetFromHash, parseHash } from './lib/landing.js';
+  import { coreFromHash, DEFAULT_CORE, DEFAULT_RELAY, KEY_RELAY, KEY_TOKEN, magnetFromHash, parseHash } from './lib/landing.js';
   import { connect } from './lib/peer.js';
   import { attachmentUrl, probe, save } from './lib/download.js';
   import { chooseMode } from './lib/save-mode.js';
@@ -26,6 +26,7 @@
     closed: 'Connexion au serveur perdue.',
   };
 
+  const core = coreFromHash(location.hash); // read before the link leaves the address bar ; never saved
   let token = $state(load(KEY_TOKEN, ''));
   let relay = $state(load(KEY_RELAY, DEFAULT_RELAY));
   let view = $state('settings'); // settings | connecting | magnets | files
@@ -147,6 +148,7 @@
       session = await connect({
         relayUrl: relay.trim(),
         token: token.trim(),
+        serverName: core,
         onStatus: (text) => (status = text),
         onClose: (e) => disconnect(describe(e)),
       });
@@ -433,6 +435,7 @@
     <h1>Debrid Remote</h1>
     {#if session}
       <div class="conn">
+        {#if core !== DEFAULT_CORE}<span class="ice-path">cœur : {core}</span>{/if}
         <span class="ice-path" title={session.path ? `${session.path.local} ${session.path.laddr ?? '?'} ↔ ${session.path.remote} ${session.path.raddr ?? '?'}` : ''}>
           {session.path?.label ?? 'connecté (chemin inconnu)'}
         </span>

@@ -53,5 +53,6 @@ startPeer({
   relayUrl: env.RELAY_URL,
   stun: env.STUN ?? 'stun:stun.l.google.com:19302',
   icePortRange: parsePortRange(env.ICE_PORTS),
+  name: env.SERVER_NAME || 'debrid-remote', // another name : a test core, reached by the webapp's #c=<name>
   onChannel: (channel) => serveChannel(channel, access, { ad, streamUrl, refreshUnlock: unlocked.refresh, openDownload, progress }),
 });
